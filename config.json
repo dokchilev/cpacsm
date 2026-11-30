@@ -1,0 +1,146 @@
+{
+  "model_name": "CPA_EoS + vdW_P hydrate equilibrium",
+  "parameters_status": "UNVALIDATED_RESEARCH_PARAMETERS",
+  "components": {
+    "ch4": {
+      "Tc_K": 190.56,
+      "Pc_Pa": 4599000,
+      "acentric": 0.0115,
+      "sites": 0,
+      "epsilon_over_R_K": null,
+      "beta_m3_per_mol": null
+    },
+    "c2h6": {
+      "Tc_K": 305.32,
+      "Pc_Pa": 4872000,
+      "acentric": 0.1006,
+      "sites": 0,
+      "epsilon_over_R_K": null,
+      "beta_m3_per_mol": null
+    },
+    "c3h8": {
+      "Tc_K": 369.83,
+      "Pc_Pa": 4248000,
+      "acentric": 0.1523,
+      "sites": 0,
+      "epsilon_over_R_K": null,
+      "beta_m3_per_mol": null
+    },
+    "co2": {
+      "Tc_K": 304.21,
+      "Pc_Pa": 7383000,
+      "acentric": 0.2239,
+      "sites": 0,
+      "epsilon_over_R_K": null,
+      "beta_m3_per_mol": null
+    },
+    "n2": {
+      "Tc_K": 126.19,
+      "Pc_Pa": 3396000,
+      "acentric": 0.0372,
+      "sites": 0,
+      "epsilon_over_R_K": null,
+      "beta_m3_per_mol": null
+    },
+    "h2o": {
+      "Tc_K": 647.096,
+      "Pc_Pa": 22064000,
+      "acentric": 0.3443,
+      "sites": 4,
+      "epsilon_over_R_K": 2425.0,
+      "beta_m3_per_mol": 0.035
+    },
+    "methanol": {
+      "Tc_K": 512.64,
+      "Pc_Pa": 8097000,
+      "acentric": 0.5658,
+      "sites": 2,
+      "epsilon_over_R_K": 2899.5,
+      "beta_m3_per_mol": 0.027
+    }
+  },
+  "binary_kij": {
+    "ch4_h2o": 0.48,
+    "c2h6_h2o": 0.45,
+    "c3h8_h2o": 0.42,
+    "co2_h2o": 0.12,
+    "n2_h2o": 0.5,
+    "methanol_h2o": -0.05
+  },
+  "hydrate": {
+    "structure": "sI",
+    "cages_per_unit_cell": {
+      "small": 2,
+      "large": 6
+    },
+    "water_molecules_per_unit_cell": 46,
+    "guest_components": [
+      "ch4",
+      "c2h6",
+      "c3h8",
+      "co2",
+      "n2"
+    ],
+    "langmuir_parameters": {
+      "small": {
+        "ch4": {
+          "A": 1e-07,
+          "B": 2500.0
+        },
+        "c2h6": {
+          "A": 5e-08,
+          "B": 3000.0
+        },
+        "c3h8": {
+          "A": 1e-09,
+          "B": 3500.0
+        },
+        "co2": {
+          "A": 8e-08,
+          "B": 2700.0
+        },
+        "n2": {
+          "A": 3e-08,
+          "B": 2200.0
+        }
+      },
+      "large": {
+        "ch4": {
+          "A": 2e-07,
+          "B": 2800.0
+        },
+        "c2h6": {
+          "A": 1.5e-07,
+          "B": 3200.0
+        },
+        "c3h8": {
+          "A": 1e-07,
+          "B": 3600.0
+        },
+        "co2": {
+          "A": 1.8e-07,
+          "B": 3000.0
+        },
+        "n2": {
+          "A": 5e-08,
+          "B": 2400.0
+        }
+      }
+    },
+    "delta_mu0_J_per_mol": 1264.0,
+    "delta_h_J_per_mol": -54200.0,
+    "delta_cp_J_per_mol_K": 0.0,
+    "reference_temperature_K": 273.15
+  },
+  "optimizer": {
+    "methanol_min_wt_pct": 0.0,
+    "methanol_max_wt_pct": 80.0,
+    "required_subcooling_K": 3.0,
+    "root_scan_points": 81
+  },
+  "numerics": {
+    "composition_tolerance": 0.0001,
+    "finite_difference_step": 1e-06,
+    "volume_scan_points": 180
+  }
+}
