@@ -1,33 +1,9 @@
-# CPA_CSMGem
+## Troubleshooting dose optimization
 
-Исследовательский консольный расчётный прототип гидратообразования природного газа.
-
-## Запуск
-
-```powershell
-py -m venv .venv
-.venv\\Scripts\\activate
-pip install -r requirements.txt
-python main.py
-```
-
-## Источники данных
-
-1. SQLite: таблицы `Composition_N`, `Composition_molarN`.
-2. CSV: пара `Composition_N.csv` и `Composition_molarN.csv`.
-3. Ручной ввод молярного состава в процентах.
-
-Поддерживаются 12 компонентов базы: N2, CO2, C1/C2/C3, iC4/nC4, iC5/nC5, C6, C7, C8.
-Неподдерживаемые компоненты сообщаются пользователю и исключаются только после явного сообщения.
-
-Единицы HYSYS считаются пользовательски подтверждаемым предположением: давление — МПа,
-температура — °C. Программа запрашивает выбор единиц перед чтением данных.
-
-## Ограничение достоверности
-
-Текущая реализация имеет два явно обозначенных прототипных слоя:
-
-- газовая фаза рассчитана моделью Peng-Robinson с ассоциативной поправкой для воды и метанола;
-- параметры гидратных полостей и химического потенциала требуют независимой верификации.
-
-Использование для промышленной дозировки запрещено до валидации параметров на эталонных данных.
+The optimizer evaluates the equilibrium residual at the safety target temperature
+`T_work - ΔT`; it does not infer safety from the absence of a temperature root.
+If Kihara/Langmuir parameters are missing for a guest present in the gas, the
+program now stops with an explicit input error rather than reporting a misleading
+"dose not found" or a false zero dose. The default configuration intentionally
+contains no guessed Langmuir parameters, so it cannot produce a physically
+meaningful dose until these parameters are supplied and validated.
