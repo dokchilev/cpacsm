@@ -1,39 +1,26 @@
-"""Подбор дозировки метанола с двоичным поиском и проверкой пригодности."""
 from __future__ import annotations
 import numpy as np
 from .hydrate import predict_hydrate_temperature
 
 
-def optimize_methanol(working_T, P, gas, components, kij, hydrate_cfg, optimizer,
-                     tmin, tmax):
-    subcool = float(optimizer.get("required_subcooling_K", 3.0))
-    target_T = working_T-subcool
-    lo = float(optimizer.get("methanol_min_wt_pct", 0.0))
-    hi = float(optimizer.get("methanol_max_wt_pct", 80.0))
-    n = int(optimizer.get("root_scan_points", 81))
+def optimize_methanol(working_temperature_K, pressure_Pa, gas, components, kij,
+                      hydrate_config, optimizer_config, tmin_K, tmax_K):
+    subcool=float(optimizer_config.get("required_subcooling_K",3.0))
+    target=working_temperature_K-subcool
+    lo=float(optimizer_config.get("methanol_min_wt_pct",0.0))
+    hi=float(optimizer_config.get("methanol_max_wt_pct",50.0))
+    scan=int(optimizer_config.get("root_scan_points",241))
 
-    def hydrate_at(w):
-        return predict_hydrate_temperature(tmin, tmax, target_T, P, gas,
-                                           components, kij, hydrate_cfg, float(w), n)
+    def condition(w):
+        equilibrium=predict_hydrate_temperature(tmin_K,tmax_K,pressure_Pa,gas,components,kij,
+                                                hydrate_config,float(w),target,scan)
+        return np.isfinite(equilibrium) and equilibrium<=target
 
-    def safe(w):
-        th = hydrate_at(w)
-        # Опасно, если равновесная температура выше/совпадает с целевой.
-        return np.isfinite(th) and th <= target_T
-
-    if safe(lo):
-        return lo
-    if not safe(hi):
-        return float("nan")
-
-    lo_safe = lo
-    hi_safe = hi
+    if condition(lo): return lo
+    if not condition(hi): return float("nan")
+    a,b=lo,hi
     for _ in range(60):
-        mid = (lo_safe+hi_safe)/2
-        if safe(mid):
-            hi_safe = mid
-        else:
-            lo_safe = mid
-    if not safe(hi_safe):
-        return float("nan")
-    return float(hi_safe)
+        mid=(a+b)/2
+        if condition(mid): b=mid
+        else: a=mid
+    return b

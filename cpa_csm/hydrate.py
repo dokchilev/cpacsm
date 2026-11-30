@@ -1,74 +1,51 @@
-"""Расчёт гидратного равновесия vdW–Platteeuw для структур sI и sII."""
+"""Hydrate equilibrium vdw–Platteeuw with sI/sII cages."""
 from __future__ import annotations
 import numpy as np
 from scipy.optimize import brentq
-from .constants import R
-from .cpa import srk_fugacity, water_activity
-from .langmuir import langmuir_from_config
+from .constants import R_GAS
+from .cpa import peng_robinson_fugacity, water_activity
+from .structures import STRUCTURES
 
 
-def hydrate_residual(T, P, gas, components, kij, hydrate_cfg, methanol_wt_pct):
-    fug = srk_fugacity(T, P, gas, components, kij)
-    structure = hydrate_cfg.get("structure", "sI")
-    if structure not in ("sI", "sII"):
-        raise ValueError("Поддерживаются только структуры sI и sII")
-    from .structures import STRUCTURES
-    st = STRUCTURES[structure]
-
-    # Заполнение полостей по уравнению vdW–Platteeuw.
-    # Нормированные доли полостей используются для структуры решётки.
-    cage_ratios = {"small": st["small_cages"], "large": st["large_cages"]}
-    cavity_log = 0.0
-    guest_present = set(hydrate_cfg.get("guest_components", list(gas)))
-    for cage, nu in cage_ratios.items():
-        q = 0.0
-        for component in gas:
-            if component not in guest_present:
-                continue
-            try:
-                C = langmuir_from_config(T, cage, component, hydrate_cfg)
-            except (KeyError, TypeError):
-                continue
-            q += C*fug[component]
-        if q >= 0:
-            cavity_log += nu*np.log1p(q)
-
-    delta_mu0 = float(hydrate_cfg["delta_mu0_J_per_mol"])
-    dh = float(hydrate_cfg["delta_h_J_per_mol"])
-    dcp = float(hydrate_cfg["delta_cp_J_per_mol_K"])
-    Tr = float(hydrate_cfg["reference_temperature_K"])
-
-    # Классический интеграл для разности химического потенциала.
-    delta_mu = delta_mu0
-    delta_mu += dh*(1/Tr - 1/T)*R*T  # частичная эквивалентная форма
-    delta_mu += dcp*((T-Tr)-T*np.log(T/Tr))
-
-    aw = water_activity(methanol_wt_pct, T)
-    return float(delta_mu/(R*T)-np.log(aw)-cavity_log)
+def hydrate_residual(T,P,gas,component_parameters,kij,hydrate_config,methanol_wt_pct):
+    fug=peng_robinson_fugacity(T,P,gas,component_parameters,kij)
+    structure=hydrate_config.get("structure","sI")
+    if structure not in STRUCTURES: raise ValueError("structure must be sI or sII")
+    st=STRUCTURES[structure]
+    cavity_log=0.0
+    for cage,count in (("small",st["small_cages"]),("large",st["large_cages"])):
+        occupied=0.0
+        for name,f in fug.items():
+            p=hydrate_config.get("langmuir_kihara",{}).get(cage,{}).get(name)
+            if p is None: continue
+            # Direct Kihara/prefactor form C*f/(1+C*f); a T-independent prefactor
+            # is retained only as an explicit data parameter.
+            prefactor=float(p.get("prefactor",1e-10))
+            epsilon=float(p["epsilon_K"]); sigma=float(p["sigma_A"]); core=float(p["core_radius_A"])
+            C=prefactor*np.exp(epsilon/T)/(T**0.5)
+            occupied+=C*f
+        cavity_log+=count*np.log1p(occupied)
+    Tr=float(hydrate_config["reference_temperature_K"])
+    delta_mu0=float(hydrate_config["delta_mu0_J_per_mol"])
+    delta_h=float(hydrate_config["delta_h_J_per_mol"])
+    delta_cp=float(hydrate_config.get("delta_cp_J_per_mol_K",0.0))
+    delta_mu=delta_mu0-delta_h*(T-Tr)/Tr+delta_cp*(T-Tr-T*np.log(T/Tr))
+    aw=water_activity(methanol_wt_pct,T,hydrate_config)
+    # Equilibrium convention: Δμ/RT - ln(a_w) - Σν ln(1+ΣC f)=0
+    return delta_mu/(R_GAS*T)-np.log(aw)-cavity_log
 
 
-def predict_hydrate_temperature(tmin, tmax, guess, P, gas, components, kij,
-                                hydrate_cfg, methanol_wt_pct, scan_points=81):
-    temps = np.linspace(float(tmin), float(tmax), int(scan_points))
-    vals = np.empty(len(temps), dtype=float)
-    for i, T in enumerate(temps):
-        try:
-            vals[i] = hydrate_residual(T, P, gas, components, kij, hydrate_cfg, methanol_wt_pct)
-        except Exception:
-            vals[i] = np.nan
-
-    candidates = []
+def predict_hydrate_temperature(tmin,tmax,P,gas,components,kij,hydrate_config,methanol_wt_pct,guess=None,scan_points=241):
+    if tmin>=tmax: raise ValueError("tmin must be below tmax")
+    temps=np.linspace(tmin,tmax,int(scan_points)); vals=[]
+    for T in temps:
+        try: vals.append(hydrate_residual(T,P,gas,components,kij,hydrate_config,methanol_wt_pct))
+        except Exception: vals.append(np.nan)
+    roots=[]
     for i in range(len(vals)-1):
-        if np.isfinite(vals[i]) and np.isfinite(vals[i+1]) and vals[i]*vals[i+1] <= 0:
-            try:
-                root = brentq(lambda T: hydrate_residual(T, P, gas, components, kij,
-                                                         hydrate_cfg, methanol_wt_pct),
-                              temps[i], temps[i+1], xtol=1e-8)
-                candidates.append(root)
-            except Exception:
-                pass
-    if not candidates:
-        return float("nan")
-
-    # Для нескольких корней выбрать наиболее близкий к переданной температурной точке.
-    return float(candidates[int(np.argmin([abs(T-guess) for T in candidates]))])
+        if np.isfinite(vals[i]) and np.isfinite(vals[i+1]) and vals[i]*vals[i+1]<=0:
+            try: roots.append(brentq(lambda T:hydrate_residual(T,P,gas,components,kij,hydrate_config,methanol_wt_pct),temps[i],temps[i+1]))
+            except Exception: pass
+    if not roots: return float("nan")
+    if guess is None: guess=(tmin+tmax)/2
+    return min(roots,key=lambda x:abs(x-guess))
